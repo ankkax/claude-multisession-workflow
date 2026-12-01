@@ -29,10 +29,20 @@ if [ -f "$theme" ]; then
 	export ASKPASS_BOX ASKPASS_FIELD ASKPASS_TEXT ASKPASS_DIM ASKPASS_ALERT
 fi
 
+# A new host's "(yes/no/[fingerprint])?" question comes as a text prompt:
+# show it as a question, and answer "yes" when allowed.
+kind=${SSH_ASKPASS_PROMPT:-}
+hostkey=
+case ${1:-} in *"(yes/no"*) [ -z "$kind" ] && kind=confirm hostkey=1 ;; esac
+
+# Our own umask: callers can pass a strict one (ssh-copy-id uses 0177, which
+# leaves the temp dir without its x bit, and the answer couldn't be written).
+umask 077
+
 dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/askpass.XXXXXX") || exit 1
 trap 'rm -rf "$dir"' EXIT INT TERM
 
-ASKPASS_PROMPT=${1:-Passphrase:} ASKPASS_KIND=${SSH_ASKPASS_PROMPT:-} ASKPASS_OUT=$dir/reply \
+ASKPASS_PROMPT=${1:-Passphrase:} ASKPASS_KIND=$kind ASKPASS_OUT=$dir/reply \
 	qs -p "$qml" >/dev/null 2>&1
 
 # the box writes "ok\n<password>" or "cancel", then quits
@@ -42,7 +52,11 @@ case $reply in
 ok*)
 	pass=${reply#ok}
 	pass=${pass#?}
-	[ -z "${SSH_ASKPASS_PROMPT:-}" ] && printf '%s\n' "$pass"
+	if [ -n "$hostkey" ]; then
+		echo yes
+	elif [ -z "$kind" ]; then
+		printf '%s\n' "$pass"
+	fi
 	exit 0
 	;;
 *) exit 1 ;;

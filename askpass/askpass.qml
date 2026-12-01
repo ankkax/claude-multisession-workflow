@@ -34,6 +34,12 @@ ShellRoot {
         p = (p || "").trim()
         if (/^bad passphrase/i.test(p))
             return "Wrong passphrase, try again"
+        // a new host: "The authenticity of host 'h (1.2.3.4)' can't be established. ... (yes/no/[fingerprint])?"
+        const host = p.match(/authenticity of host '([^' ]+)/i)
+        if (host) {
+            const fp = p.match(/(\S+) key fingerprint is:? (\S+)/i)
+            return "Trust new host " + host[1] + "?" + (fp ? "\n" + fp[1] + " " + fp[2] : "")
+        }
         const key = p.match(/passphrase for (?:key )?'?([^':]+)'?:?$/i)
         if (key)
             return "Passphrase for " + key[1].split("/").pop()
@@ -143,9 +149,16 @@ ShellRoot {
                     width: parent.width - 24
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     textFormat: Text.StyledText
-                    text: root.shortPrompt(root.prompt).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-                        + "<font color=\"" + root.dimColor + "\">  ·  "
-                        + (root.kind === "none" ? "Enter" : "Enter allow, Esc deny") + "</font>"
+                    // a second line (a new host's fingerprint) goes small and dim under the question
+                    text: {
+                        const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                        const lines = root.shortPrompt(root.prompt).split("\n")
+                        return esc(lines[0])
+                            + "<font color=\"" + root.dimColor + "\">  ·  "
+                            + (root.kind === "none" ? "Enter" : "Enter allow, Esc deny") + "</font>"
+                            + (lines.length > 1 ? "<br><font size=\"2\" color=\"" + root.dimColor + "\">"
+                                + esc(lines.slice(1).join(" ")) + "</font>" : "")
+                    }
                     color: root.textColor
                     font.family: root.fontFamily
                     font.pixelSize: 14

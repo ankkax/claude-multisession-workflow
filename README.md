@@ -46,6 +46,7 @@ while he keeps working in his real one.
 | [docs/how-it-works.md](docs/how-it-works.md) | The rules behind it, the work log, several sessions, tips |
 | [docs/hyprland.md](docs/hyprland.md) | Editing your Hyprland / Omarchy desktop the same way, tested in a nested session while you keep working |
 | [docs/omarchy-askpass.md](docs/omarchy-askpass.md) | An SSH password box that matches your desktop (follows the Omarchy theme), instead of Omarchy's GNOME-style one |
+| [docs/two-computers.md](docs/two-computers.md) | Desktop and laptop: SSH key login both ways, password logins off, letting Claude look at the other computer, one clipboard (LanClip) |
 
 ## What's in here
 
