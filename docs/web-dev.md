@@ -41,6 +41,7 @@ install -Dm755 ~/src/claude-multisession-workflow/scripts/wt ~/.local/bin/wt
 | `wt list` | all worktrees with branch and port |
 | `wt port` | the port of the worktree you are in |
 | `wt done header` | merges `header` into the live copy, removes the worktree and branch (refuses if anything is uncommitted) |
+| `wt drop header` | throws `header` away without merging: removes the worktree and branch (refuses if that would lose uncommitted changes or unmerged commits; `wt drop -f header` discards them) |
 
 Ports start at 3001; change with `WT_PORTS=5174 wt new ...` (Vite users,
 say).  Worktrees go to `~/dev`; change with `WT_ROOT`.

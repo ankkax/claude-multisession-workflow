@@ -12,6 +12,10 @@
 #   wt done <task>    merge <task> into the main folder's branch (live!), then
 #                     remove its worktree and branch.  Refuses if the worktree
 #                     has uncommitted changes.
+#   wt drop <task>    throw <task> away without merging: remove its worktree
+#                     and branch.  Refuses if that would lose uncommitted
+#                     changes or unmerged commits; -f (wt drop -f <task>)
+#                     discards them anyway.
 #
 # WT_ROOT    where worktrees go         (default ~/dev)
 # WT_PORTS   first port to hand out     (default 3001; the live site keeps its own)
@@ -101,6 +105,24 @@ done)
 	git -C "$main" worktree remove "$dir"
 	git -C "$main" branch -d "$task"
 	echo "merged $task into $branch ($main)"
+	;;
+drop)
+	force=
+	[ "${1:-}" = "-f" ] && { force=1; shift; }
+	task=${1:?usage: wt drop [-f] <task>}
+	dir=$(wt_dir "$task")
+	[ "$task" = "$branch" ] && die "won't drop the main branch"
+	[ -d "$dir" ] || git -C "$main" rev-parse -q --verify "refs/heads/$task" >/dev/null || die "no worktree $dir or branch $task"
+	if [ -z "$force" ]; then
+		lost=
+		[ -d "$dir" ] && [ -n "$(git -C "$dir" status --porcelain)" ] && lost="uncommitted changes in $dir"
+		ahead=$(git -C "$main" rev-list --count "$branch..$task" 2>/dev/null || echo 0)
+		[ "$ahead" -gt 0 ] && lost="${lost:+$lost, }$ahead commit(s) on $task not in $branch"
+		[ -z "$lost" ] || die "would lose $lost (wt drop -f $task to discard)"
+	fi
+	[ -d "$dir" ] && git -C "$main" worktree remove --force "$dir"
+	git -C "$main" rev-parse -q --verify "refs/heads/$task" >/dev/null && git -C "$main" branch -q -D "$task"
+	echo "dropped $task (nothing merged into $branch)"
 	;;
 *)
 	awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"
