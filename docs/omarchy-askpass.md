@@ -2,22 +2,34 @@
 
 When git or ssh needs your key's password and there's no terminal to ask in
 (an editor pushing, Claude Code running git), you get a pop-up.  This one is
-a plain dark box with one field, in Tokyo Night colours: ssh's question is
-the placeholder, Enter unlocks, Escape cancels, a wrong password turns it red.
-Yes/no questions ("allow use of key?") show the question with "Enter allow,
-Esc deny".
+a plain dark box with one field: ssh's question is the placeholder, Enter
+unlocks, Escape cancels, a wrong password turns it red.  Yes/no questions
+("allow use of key?") show the question with "Enter allow, Esc deny".  On
+Omarchy it takes its colours from the current theme.
 
-Combined with an ssh agent you type the password **once per login**; after
+Together with an ssh agent you type the password **once per login**; after
 that the key stays unlocked until you log out.
 
-## 1. Install Quickshell
+## Omarchy's own option, and this one
+
+Omarchy has an SSH agent built in (menu: Setup > Security > SSH Agent, or
+`omarchy-setup-security-ssh-agent`).  It uses `gcr-ssh-agent`: GNOME's
+password dialog, with an option to remember the password in the keyring.
+If that's all you want, use it and stop here.
+
+This box is the alternative if you want the prompt to look like the rest of
+your desktop.  It uses OpenSSH's own agent, so turn Omarchy's off first if you
+had enabled it:
 
 ```sh
-sudo pacman -S quickshell
+omarchy-remove-service-ssh-agent      # only if you enabled Omarchy's SSH agent
 ```
 
-(The box is a tiny Quickshell program; it doesn't need or touch a Quickshell
-bar.)
+## 1. Quickshell
+
+Omarchy already has it (its shell runs on Quickshell).  On plain Hyprland:
+`sudo pacman -S quickshell`.  The box is its own tiny Quickshell program and
+doesn't touch the Omarchy shell.
 
 ## 2. Put the files in place
 
@@ -43,33 +55,25 @@ systemctl --user enable --now ssh-agent.socket
 printf 'Host *\n\tAddKeysToAgent yes\n' >> ~/.ssh/config
 ```
 
-If your setup already starts an agent (check `echo $SSH_AUTH_SOCK` in a
-terminal), keep that one and skip the `systemctl` line and the
-`SSH_AUTH_SOCK` line below.
+## 4. Environment
 
-## 4. Tell Hyprland
+On Omarchy, the same way Omarchy sets up its own agent: a file in
+`~/.config/environment.d/`, read at login by the whole session.
 
-Add to your Hyprland config (`~/.config/hypr/hyprland.lua`, or a file it
-requires; if you keep the config in a repo as in [hyprland.md](hyprland.md),
-do it in a worktree like any other change).
-
-Lua (current Hyprland and Omarchy):
-
-```lua
-local home = os.getenv("HOME")
-hl.env("SSH_AUTH_SOCK", os.getenv("XDG_RUNTIME_DIR") .. "/ssh-agent.socket")
-hl.env("SSH_ASKPASS", home .. "/.local/bin/askpass-qs")
-hl.env("SSH_ASKPASS_REQUIRE", "prefer")
+```sh
+mkdir -p ~/.config/environment.d
+cat > ~/.config/environment.d/90-askpass.conf <<'EOF'
+SSH_AUTH_SOCK=$XDG_RUNTIME_DIR/ssh-agent.socket
+SSH_ASKPASS=$HOME/.local/bin/askpass-qs
+SSH_ASKPASS_REQUIRE=prefer
+EOF
 ```
 
-Older `hyprland.conf` (doesn't expand `$HOME`; use your real path and user
-id from `id -u`):
-
-```ini
-env = SSH_AUTH_SOCK,/run/user/1000/ssh-agent.socket
-env = SSH_ASKPASS,/home/harri/.local/bin/askpass-qs
-env = SSH_ASKPASS_REQUIRE,prefer
-```
+(On plain Hyprland without a systemd session, put the same in your
+`hyprland.lua` instead:
+`hl.env("SSH_AUTH_SOCK", os.getenv("XDG_RUNTIME_DIR") .. "/ssh-agent.socket")`,
+`hl.env("SSH_ASKPASS", os.getenv("HOME") .. "/.local/bin/askpass-qs")`,
+`hl.env("SSH_ASKPASS_REQUIRE", "prefer")`.)
 
 `prefer` means the box is used even in a terminal; leave that line out if
 you'd rather type the password in the terminal when there is one.
@@ -79,17 +83,22 @@ Log out and back in, so every program starts with the new settings.
 ## 5. Check
 
 ```sh
-ssh-add -D                    # forget unlocked keys
-ssh -T git@github.com         # the box appears; after that, no more asking
-ssh-add -l                    # your key is listed
+echo $SSH_AUTH_SOCK $SSH_ASKPASS   # the socket and askpass-qs
+ssh-add -D                         # forget unlocked keys
+ssh -T git@github.com              # the box appears; after that, no more asking
+ssh-add -l                         # your key is listed
 ```
 
 ## Changing the look
 
-The colours and font are at the top of `askpass.qml` (`boxColor`,
-`fieldColor`, `textColor`, `dimColor`, `alertColor`, `fontFamily`).  Edit
-`~/.local/share/askpass-qs/askpass.qml`; the next prompt uses it.  The size is
-`implicitWidth: 440`, the corners `radius: 5` (box) and `radius: 3` (field).
+On Omarchy the colours come from the current theme's `colors.toml`
+(`dark_background` for the box, `selection` for the field,
+`bright_foreground` for text, `dark_foreground` for the placeholder, `red`
+for a wrong password), so they follow theme switches.  Without Omarchy it
+uses Tokyo Night.  Font, size and corners are at the top of
+`~/.local/share/askpass-qs/askpass.qml` (`fontFamily`, `implicitWidth: 440`,
+`radius: 5` for the box and `radius: 3` for the field); the next prompt uses
+your edit.
 
 ## How it works
 

@@ -13,11 +13,13 @@ ShellRoot {
     id: root
 
     // ---- colours and font ----
-    readonly property color boxColor: "#16161e"
-    readonly property color fieldColor: "#292e42"
-    readonly property color textColor: "#c0caf5"
-    readonly property color dimColor: "#565f89"
-    readonly property color alertColor: "#f7768e"
+    // askpass.sh passes the Omarchy theme's colours (ASKPASS_*); these Tokyo
+    // Night ones are used when there is no theme
+    readonly property color boxColor: Quickshell.env("ASKPASS_BOX") || "#16161e"
+    readonly property color fieldColor: Quickshell.env("ASKPASS_FIELD") || "#292e42"
+    readonly property color textColor: Quickshell.env("ASKPASS_TEXT") || "#c0caf5"
+    readonly property color dimColor: Quickshell.env("ASKPASS_DIM") || "#565f89"
+    readonly property color alertColor: Quickshell.env("ASKPASS_ALERT") || "#f7768e"
     readonly property string fontFamily: "JetBrainsMono Nerd Font"
 
     readonly property string prompt: Quickshell.env("ASKPASS_PROMPT") || "Passphrase:"

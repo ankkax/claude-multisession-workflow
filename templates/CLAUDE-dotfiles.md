@@ -1,13 +1,17 @@
 # Working in these dotfiles
 
-`~/dotfiles` is the **live config**: `~/.config/hypr`, `~/.config/waybar`, ...
+`~/dotfiles` is the **live config**: `~/.config/hypr`, `~/.config/omarchy`, ...
 are links into it (GNU Stow), so every saved file here changes the desktop
 the user is working in right now.  Hyprland reloads on save.  Several Claude
 sessions may be working here at the same time.
 
-<If Omarchy:> Omarchy's defaults are in `~/.local/share/omarchy`; they belong
-to Omarchy (`omarchy-update` replaces them).  Never edit them; change things
-in this repo's files instead.
+<If Omarchy:> Omarchy's defaults are in `/usr/share/omarchy` (`$OMARCHY_PATH`);
+they belong to Omarchy and change with system updates.  Never edit them.
+Change things in this repo: `hypr/.config/hypr/` (`hyprland.lua` loads
+Omarchy's defaults, then `monitors.lua`, `input.lua`, `bindings.lua`,
+`looknfeel.lua`, `autostart.lua`; use `o.bind` / `o.rebind` for keybinds) and
+`omarchy/.config/omarchy/` (`shell.json`, `shell.toml`, plugins).  Generated
+state (theme, monitor panel) is in `~/.local/state/omarchy`, not here.
 
 ## Rules
 
@@ -18,7 +22,7 @@ in this repo's files instead.
    wt new <task>        # ~/dev/dotfiles-<task> on branch <task>
    ```
 
-   Use a short task name (`binds`, `waybar-clock`).  Reuse an existing
+   Use a short task name (`binds`, `gaps`).  Reuse an existing
    worktree only if it is yours (check `WORKLOG.md`).
 
 2. **Sign in on `WORKLOG.md` first** (in `~/dotfiles`, the one shared copy,
@@ -32,16 +36,18 @@ in this repo's files instead.
    ```sh
    cd ~/dev/dotfiles-<task>
    HYPR_TEST_SCALE=<the main monitor's scale> hypr-test   # opens a window
-   eval "$(hypr-test env)"                    # hyprctl / grim / waybar now talk to it
+   eval "$(hypr-test env)"                    # hyprctl / grim now talk to it
    hyprctl clients; grim /tmp/shot.png
    hypr-test restart                          # after editing hyprland.lua itself
    ```
 
-   Autostart doesn't run in it; start a bar etc. by hand from the worktree's
-   config if the task needs it.  Leave the window open when you're done so
+   Autostart doesn't run in it, so there is no bar (the Omarchy shell runs
+   only once, in the live session).  Shell settings and plugins can't be
+   tested nested: show the diff and say they apply after the merge.  Leave the window open when you're done so
    the user can look and give hints.  Don't move the user's real pointer or
-   keyboard, and never `hyprctl dispatch exit` unless the environment points
-   at the test session.  Things that can't be tested nested (monitors, VRR,
+   keyboard, and never exit Hyprland unless the environment points at the
+   test session (use `hypr-test stop`).  The user tries binds in the nested
+   window with Super+Ctrl+Escape (key passthrough).  Things that can't be tested nested (monitors, VRR,
    input devices, idle / lock, login environment): say so, and test them live
    only with the user's OK.
 
@@ -56,11 +62,11 @@ in this repo's files instead.
 
    Then move your WORKLOG line to *Done*.
 
-5. **After a merge:** Hyprland reloads by itself.  <e.g. "waybar: `omarchy-restart-waybar`
-   or `killall -SIGUSR2 waybar`">.  New environment variables and plugins need
-   a log out and back in: say so.
+5. **After a merge:** Hyprland reloads by itself.  Shell settings or plugins
+   changed: `omarchy-restart-shell`.  New environment variables
+   (`~/.config/environment.d`) need a log out and back in: say so.
 
 ## Layout
 
-<which folders are in the repo, e.g. "hypr/ (Hyprland, Lua: hyprland.lua requires
-the files in conf/), waybar/, mako/">
+<which folders are in the repo, e.g. "hypr/ (Hyprland), omarchy/ (Omarchy shell
+settings), ghostty/">

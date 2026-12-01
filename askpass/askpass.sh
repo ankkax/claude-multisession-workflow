@@ -8,7 +8,7 @@
 # (password).
 #
 # askpass.qml is looked for next to this script, then in
-# ~/.local/share/askpass-qs/.
+# ~/.local/share/askpass-qs/.  On Omarchy the colours follow the current theme.
 
 here=$(dirname "$(readlink -f "$0")")
 qml=$here/askpass.qml
@@ -17,6 +17,16 @@ qml=$here/askpass.qml
 if ! command -v qs >/dev/null 2>&1 || [ ! -f "$qml" ]; then
 	echo "askpass: needs quickshell (qs) and $qml" >&2
 	exit 1
+fi
+
+# Omarchy: take the colours from the current theme (colors.toml)
+theme=${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/current/theme/colors.toml
+color() { sed -n "s/^$1[[:space:]]*=[[:space:]]*\"\(#[0-9a-fA-F]*\)\".*/\1/p" "$theme" 2>/dev/null | head -1; }
+if [ -f "$theme" ]; then
+	ASKPASS_BOX=$(color dark_background) ASKPASS_FIELD=$(color selection)
+	ASKPASS_TEXT=$(color bright_foreground) ASKPASS_DIM=$(color dark_foreground)
+	ASKPASS_ALERT=$(color red)
+	export ASKPASS_BOX ASKPASS_FIELD ASKPASS_TEXT ASKPASS_DIM ASKPASS_ALERT
 fi
 
 dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/askpass.XXXXXX") || exit 1

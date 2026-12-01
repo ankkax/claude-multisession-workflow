@@ -45,7 +45,7 @@ while he keeps working in his real one.
 | [docs/web-dev.md](docs/web-dev.md) | Setting up a website project like Harri's, step by step |
 | [docs/how-it-works.md](docs/how-it-works.md) | The rules behind it, the work log, several sessions, tips |
 | [docs/hyprland.md](docs/hyprland.md) | Editing your Hyprland / Omarchy desktop the same way, tested in a nested session while you keep working |
-| [docs/omarchy-askpass.md](docs/omarchy-askpass.md) | A clean SSH password box for Hyprland / Omarchy |
+| [docs/omarchy-askpass.md](docs/omarchy-askpass.md) | An SSH password box that matches your desktop (follows the Omarchy theme), instead of Omarchy's GNOME-style one |
 
 ## What's in here
 
@@ -79,6 +79,9 @@ Details and the "why" are in [docs/web-dev.md](docs/web-dev.md).
 
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code)
 - git 2.38 or newer (worktrees), a POSIX shell, `ss` (iproute2) for free ports
-- For desktop configs: Hyprland, `jq`, GNU Stow
+- For desktop configs: Hyprland with a Lua config (current Hyprland and
+  Omarchy 4; older `hyprland.conf` setups mostly work too), `jq`, GNU Stow
 - For the password box: Hyprland (or another Wayland compositor with
-  layer-shell) and Quickshell
+  layer-shell) and Quickshell (already on Omarchy)
+
+The Omarchy parts were checked against Omarchy 4.0 (alpha, December 2026).
