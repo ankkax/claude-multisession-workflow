@@ -11,8 +11,8 @@ you decide a change is ready.
 - You look at the dev version, give hints, and when you're happy you say
   **"merge it"**: the change goes into the live version.
 
-It works for any git project.  The guides below cover a website, desktop
-configs (Hyprland), and a nicer SSH password prompt for Hyprland / Omarchy.
+It works for any git project.  The guides below cover a website, your
+Hyprland / Omarchy desktop itself, and a nicer SSH password prompt.
 
 ## An example
 
@@ -34,22 +34,28 @@ and tells him where to look.  Meanwhile another session works on the
 contact form on port 3002.  When the header looks right, Harri says
 *"merge it"* and the change is in `~/sites/harri-site`, live at port 3000.
 
+The same goes for his desktop: *"make Super+B open the browser"* is done in a
+copy of his Omarchy config and shown in a test Hyprland running as a window,
+while he keeps working in his real one.
+
 ## Guides
 
 | Guide | For |
 | --- | --- |
 | [docs/web-dev.md](docs/web-dev.md) | Setting up a website project like Harri's, step by step |
 | [docs/how-it-works.md](docs/how-it-works.md) | The rules behind it, the work log, several sessions, tips |
-| [docs/desktop-configs.md](docs/desktop-configs.md) | The same for Hyprland / dotfiles: testing in a nested session |
+| [docs/hyprland.md](docs/hyprland.md) | Editing your Hyprland / Omarchy desktop the same way, tested in a nested session while you keep working |
 | [docs/omarchy-askpass.md](docs/omarchy-askpass.md) | A clean SSH password box for Hyprland / Omarchy |
 
 ## What's in here
 
 ```
-templates/CLAUDE.md     rules for Claude, copy into your project and fill in
-templates/WORKLOG.md    the shared work log (not committed)
-scripts/wt              helper: worktree + free port per task, merge when done
-askpass/                SSH password box (Quickshell) for Hyprland / Omarchy
+templates/CLAUDE.md           rules for Claude in a website project, fill in the <...>
+templates/CLAUDE-dotfiles.md  the same for Hyprland / Omarchy dotfiles
+templates/WORKLOG.md          the shared work log (not committed)
+scripts/wt                    helper: worktree + free port per task, merge when done
+scripts/hypr-test             run a worktree's Hyprland config nested, in a window
+askpass/                      SSH password box (Quickshell) for Hyprland / Omarchy
 ```
 
 ## Quick start (website)
@@ -73,5 +79,6 @@ Details and the "why" are in [docs/web-dev.md](docs/web-dev.md).
 
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code)
 - git 2.38 or newer (worktrees), a POSIX shell, `ss` (iproute2) for free ports
+- For desktop configs: Hyprland, `jq`, GNU Stow
 - For the password box: Hyprland (or another Wayland compositor with
   layer-shell) and Quickshell

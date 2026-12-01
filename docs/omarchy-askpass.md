@@ -49,9 +49,21 @@ terminal), keep that one and skip the `systemctl` line and the
 
 ## 4. Tell Hyprland
 
-Add to your Hyprland config (on Omarchy: `~/.config/hypr/hyprland.conf`, or
-the envs file it sources).  Use your real home path and user id (`id -u`);
-these lines don't expand `$HOME`:
+Add to your Hyprland config (`~/.config/hypr/hyprland.lua`, or a file it
+requires; if you keep the config in a repo as in [hyprland.md](hyprland.md),
+do it in a worktree like any other change).
+
+Lua (current Hyprland and Omarchy):
+
+```lua
+local home = os.getenv("HOME")
+hl.env("SSH_AUTH_SOCK", os.getenv("XDG_RUNTIME_DIR") .. "/ssh-agent.socket")
+hl.env("SSH_ASKPASS", home .. "/.local/bin/askpass-qs")
+hl.env("SSH_ASKPASS_REQUIRE", "prefer")
+```
+
+Older `hyprland.conf` (doesn't expand `$HOME`; use your real path and user
+id from `id -u`):
 
 ```ini
 env = SSH_AUTH_SOCK,/run/user/1000/ssh-agent.socket
