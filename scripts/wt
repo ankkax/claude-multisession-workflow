@@ -1,0 +1,109 @@
+#!/bin/sh
+# wt: one git worktree (+ its own dev-server port) per task.
+#
+# Run it from anywhere inside the project's main folder or one of its worktrees.
+#
+#   wt new <task>     new worktree ~/dev/<project>-<task> on branch <task>, from
+#                     the main branch; copies untracked .env* files, installs
+#                     packages if there is a lockfile, gives it a free port
+#   wt list           worktrees, their branches and ports
+#   wt port [task]    the task's port (default: the worktree you are in)
+#   wt path <task>    the task's folder
+#   wt done <task>    merge <task> into the main folder's branch (live!), then
+#                     remove its worktree and branch.  Refuses if the worktree
+#                     has uncommitted changes.
+#
+# WT_ROOT    where worktrees go         (default ~/dev)
+# WT_PORTS   first port to hand out     (default 3001; the live site keeps its own)
+
+set -eu
+
+die() { echo "wt: $*" >&2; exit 1; }
+
+common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || die "not in a git repo"
+main=$(dirname "$common")                       # the main folder (live copy)
+project=$(basename "$main")
+branch=$(git -C "$main" symbolic-ref --short HEAD)
+root=${WT_ROOT:-$HOME/dev}
+first_port=${WT_PORTS:-3001}
+
+wt_dir() { echo "$root/$project-$1"; }
+
+# ports are kept in the worktree's git dir, so they never show up in git status
+port_file() { echo "$(git -C "$1" rev-parse --path-format=absolute --git-dir)/wt-port"; }
+
+used_ports() {
+	git -C "$main" worktree list --porcelain | sed -n 's/^worktree //p' | while read -r d; do
+		f=$(port_file "$d")
+		[ -f "$f" ] && cat "$f"
+	done
+	ss -Hltn 2>/dev/null | awk '{ n = split($4, a, ":"); print a[n] }'
+}
+
+free_port() {
+	used=$(used_ports | sort -u)
+	p=$first_port
+	while echo "$used" | grep -qx "$p"; do p=$((p + 1)); done
+	echo "$p"
+}
+
+cmd=${1:-}
+[ $# -gt 0 ] && shift
+
+case $cmd in
+new)
+	task=${1:?usage: wt new <task>}
+	dir=$(wt_dir "$task")
+	[ -e "$dir" ] && die "$dir already exists"
+	git -C "$main" worktree add -q "$dir" -b "$task" "$branch"
+	# local settings that git doesn't carry over (.env, .env.local, ...)
+	for f in "$main"/.env*; do
+		[ -f "$f" ] || continue
+		git -C "$main" ls-files --error-unmatch "$f" >/dev/null 2>&1 || cp "$f" "$dir/"
+	done
+	port=$(free_port)
+	echo "$port" > "$(port_file "$dir")"
+	cd "$dir"
+	if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile
+	elif [ -f yarn.lock ]; then yarn install --frozen-lockfile
+	elif [ -f bun.lockb ] || [ -f bun.lock ]; then bun install
+	elif [ -f package-lock.json ]; then npm ci
+	fi
+	echo "worktree: $dir"
+	echo "branch:   $task (from $branch)"
+	echo "port:     $port"
+	;;
+list)
+	git -C "$main" worktree list --porcelain | awk '/^worktree /{ d = $2 } /^branch /{ sub("refs/heads/", "", $2); print d, $2 }' |
+		while read -r d b; do
+			f=$(port_file "$d")
+			p=$([ -f "$f" ] && cat "$f" || echo "-")
+			[ "$d" = "$main" ] && p="live"
+			printf '%-8s %-20s %s\n' "$p" "$b" "$d"
+		done
+	;;
+port)
+	if [ $# -gt 0 ]; then dir=$(wt_dir "$1"); else dir=$(git rev-parse --show-toplevel); fi
+	f=$(port_file "$dir")
+	[ -f "$f" ] || die "no port for $dir"
+	cat "$f"
+	;;
+path)
+	wt_dir "${1:?usage: wt path <task>}"
+	;;
+done)
+	task=${1:?usage: wt done <task>}
+	dir=$(wt_dir "$task")
+	[ -d "$dir" ] || die "no worktree $dir"
+	[ -z "$(git -C "$dir" status --porcelain)" ] || die "$dir has uncommitted changes"
+	[ -z "$(git -C "$main" status --porcelain --untracked-files=no)" ] || die "$main has uncommitted changes"
+	git -C "$main" merge --no-edit "$task"
+	git -C "$main" worktree remove "$dir"
+	git -C "$main" branch -d "$task"
+	echo "merged $task into $branch ($main)"
+	;;
+*)
+	awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"
+	[ -z "$cmd" ] || exit 1
+	;;
+esac
