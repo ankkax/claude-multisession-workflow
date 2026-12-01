@@ -36,10 +36,20 @@ state (theme, monitor panel) is in `~/.local/state/omarchy`, not here.
    ```sh
    cd ~/dev/dotfiles-<task>
    HYPR_TEST_SCALE=<the main monitor's scale> hypr-test   # opens a window
-   eval "$(hypr-test env)"                    # hyprctl / grim now talk to it
-   hyprctl clients; grim /tmp/shot.png
+   eval "$(hypr-test env)"                    # hyprctl / wlrctl now talk to it
+   hyprctl clients
+   hypr-test shot /tmp/shot.png               # screenshot (not plain grim, see below)
    hypr-test restart                          # after editing hyprland.lua itself
    ```
+
+   Take screenshots with `hypr-test shot`, not plain `grim`: Hyprland doesn't
+   draw windows on workspaces nobody is looking at, so when the user is on
+   another workspace than the test window, `grim` waits forever.  `shot`
+   adds an offscreen output to the test session, moves the window's
+   workspace onto it, takes the picture and puts everything back.  For
+   several steps (hover, click, then look) use `hypr-test offscreen on`,
+   which prints the output's position for `wlrctl pointer`, then `shot`, then
+   `hypr-test offscreen off`.
 
    Autostart doesn't run in it, so there is no bar (the Omarchy shell runs
    only once, in the live session).  Shell settings and plugins can't be

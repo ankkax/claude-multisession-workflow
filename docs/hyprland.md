@@ -67,6 +67,8 @@ here).  `hypr-test` runs a worktree's config nested:
 | `hypr-test restart` | after editing `hyprland.lua` itself (the files it `require`s reload by themselves) |
 | `hypr-test stop` | close it (or just close the window) |
 | `hypr-test list` | which nested sessions are running |
+| `hypr-test shot [file.png]` | screenshot of the nested session, also when its window is on a workspace you aren't looking at |
+| `hypr-test offscreen on` / `off` | keep the offscreen output `shot` uses, for several steps (hover, then shot) |
 
 What it takes care of:
 
@@ -77,6 +79,12 @@ What it takes care of:
   defaults still come from `/usr/share/omarchy`, as in your real session.
 - **Autostart is skipped**: no second Omarchy shell, monitor watcher, ...
 - **`HYPR_TEST=1`** is set, so your config can tell it's the test one.
+- **Screenshots work while you look elsewhere.**  Hyprland doesn't draw
+  windows on hidden workspaces, so plain `grim` on the nested session waits
+  forever once you switch away from its window.  `hypr-test shot` adds a
+  headless output ("SHOT", the same size and scale as the window) inside the
+  nested session, swaps the window's workspace onto it, grabs it and puts it
+  back.  Your real desktop, pointer and keyboard aren't touched.
 - **`HYPR_TEST_SCALE`** sets the window's scale.  Use your monitor's
   (`hyprctl monitors | grep scale`) to see things at their real size.
 

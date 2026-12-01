@@ -8,6 +8,14 @@
 #   hypr-test env [worktree]       print exports that point hyprctl and other
 #                                  programs at it:  eval "$(hypr-test env)"
 #   hypr-test list                 running test sessions
+#   hypr-test shot [worktree] [file.png]
+#                                  screenshot of the nested session, also while
+#                                  its window is on a workspace you aren't
+#                                  looking at (Hyprland doesn't draw those, so a
+#                                  plain grim waits forever)
+#   hypr-test offscreen on|off [worktree]
+#                                  keep the offscreen output that shot uses, for
+#                                  several steps (hover, click, then shot)
 #
 # [worktree] defaults to the git worktree you are in.  The config is looked
 # for at <worktree>/hypr/.config/hypr/ (GNU Stow layout), then
@@ -39,7 +47,13 @@ BASE=${XDG_STATE_HOME:-$HOME/.local/state}/hypr-test
 die() { echo "hypr-test: $*" >&2; exit 1; }
 
 cmd=start
-case ${1:-} in start | stop | restart | env | list) cmd=$1; shift ;; esac
+case ${1:-} in start | stop | restart | env | list | shot | offscreen) cmd=$1; shift ;; esac
+onoff="" shotfile=""
+if [ "$cmd" = offscreen ]; then onoff=${1:-}; shift || true; fi
+if [ "$cmd" = shot ]; then
+	case ${1:-} in *.png) shotfile=$1; shift ;; esac
+	case ${2:-} in *.png) shotfile=$2 ;; esac
+fi
 
 if [ "$cmd" = list ]; then
 	for d in "$BASE"/*/; do
@@ -85,7 +99,88 @@ stop() {
 	while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
 }
 
+# point hyprctl / grim at the nested session (never the live one)
+use_session() {
+	running || die "not running for $wt"
+	hp=$(hypr_pid)
+	eval "$(hyprctl instances -j | jq -r --argjson p "${hp:-$pid}" '.[] | select(.pid == $p) |
+		"HYPRLAND_INSTANCE_SIGNATURE=\(.instance) WAYLAND_DISPLAY=\(.wl_socket)"')"
+	[ -n "${WAYLAND_DISPLAY:-}" ] || die "can't find the nested session"
+	export HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY
+}
+
+# The offscreen output: a headless monitor "SHOT" inside the nested session,
+# the same size and scale as its window, with the window's workspace swapped
+# onto it.  Hyprland keeps drawing it whatever you are looking at; the window
+# shows SHOT's old (empty) workspace meanwhile.
+has_offscreen() { hyprctl monitors -j | jq -e 'any(.[]; .name == "SHOT")' >/dev/null; }
+offscreen_on() {
+	has_offscreen && return 0
+	geom=$(hyprctl monitors -j | jq -r '.[] | select(.name == "WAYLAND-1") | "\(.width)x\(.height) \(.scale)"')
+	# the window's workspace, to show there again afterwards
+	hyprctl monitors -j | jq -r '.[] | select(.name == "WAYLAND-1") | .activeWorkspace.name' >"$state/shot-ws"
+	hyprctl output create headless SHOT >/dev/null
+	sleep 1
+	if [ "$main" = hyprland.lua ]; then
+		hyprctl eval "hl.monitor({ output = 'SHOT', mode = '${geom% *}', position = 'auto', scale = ${geom#* } })" >/dev/null
+	else
+		hyprctl keyword monitor "SHOT,${geom% *},auto,${geom#* }" >/dev/null
+	fi
+	# the swap is ignored while the new monitor is still being set up: retry
+	# until the window's workspace is on SHOT
+	ws=$(cat "$state/shot-ws")
+	for _ in 1 2 3 4 5 6 7 8 9 10; do
+		sleep 0.5
+		[ "$(hyprctl monitors -j | jq -r '.[] | select(.name == "SHOT") | .activeWorkspace.name')" = "$ws" ] && break
+		if [ "$main" = hyprland.lua ]; then
+			hyprctl dispatch "hl.dsp.workspace.swap_monitors({ monitor1 = 'WAYLAND-1', monitor2 = 'SHOT' })" >/dev/null
+		else
+			hyprctl dispatch swapactiveworkspaces WAYLAND-1 SHOT >/dev/null
+		fi
+	done
+	sleep 1.5 # windows and bars drawing there
+}
+offscreen_off() {
+	has_offscreen || return 0
+	hyprctl output remove SHOT >/dev/null
+	sleep 0.5
+	ws=$(cat "$state/shot-ws" 2>/dev/null || true)
+	[ -n "$ws" ] || return 0
+	if [ "$main" = hyprland.lua ]; then
+		hyprctl dispatch "hl.dsp.focus({ workspace = '$ws' })" >/dev/null
+	else
+		hyprctl dispatch workspace "$ws" >/dev/null
+	fi
+	rm -f "$state/shot-ws"
+}
+
 case $cmd in
+offscreen)
+	use_session
+	case $onoff in
+	on)
+		offscreen_on
+		# its position, for moving the nested pointer onto it (wlrctl pointer)
+		hyprctl monitors -j | jq -r '.[] | select(.name == "SHOT") |
+			"SHOT at \(.x),\(.y) \(.width)x\(.height) scale \(.scale)"'
+		;;
+	off) offscreen_off ;;
+	*) die "usage: hypr-test offscreen on|off [worktree]" ;;
+	esac
+	exit
+	;;
+shot)
+	use_session
+	file=${shotfile:-$state/shot.png}
+	had=""
+	if has_offscreen; then had=1; fi
+	offscreen_on
+	rc=0
+	timeout 10 grim -o SHOT "$file" || rc=$?
+	[ -n "$had" ] || offscreen_off
+	[ $rc = 0 ] && echo "$file"
+	exit $rc
+	;;
 env)
 	running || die "not running for $wt"
 	hp=$(hypr_pid)
